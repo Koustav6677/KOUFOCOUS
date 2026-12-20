@@ -1,0 +1,6 @@
+{
+  "name": "KouFocus",
+  "description": "Local-first digital wellbeing app that blocks short-video feeds (Shorts, Reels, TikTok) while keeping chats and calls open, with custom lock timers, to-do scroll reminders, and focus tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

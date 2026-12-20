@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KouFocus</string>
+    <string name="tagline">Block distractions • Achieve more.</string>
+
+    <string name="accessibility_service_label">KouFocus Feed Guard</string>
+    <string name="accessibility_service_description">Detects short-video feeds (YouTube Shorts, Instagram Reels, Facebook Reels, TikTok) and enforces your KouFocus tools locally on this device while keeping chats and calls open. No screen content ever leaves your phone.</string>
+
+    <string name="device_admin_label">KouFocus Tamper Guard</string>
+    <string name="device_admin_description">Adds a gentle speed-bump before KouFocus can be uninstalled while an active Commit, Lockdown, or App Block is running.</string>
+    <string name="device_admin_disable_warning">A KouFocus protection is active. Disabling Device Admin will weaken Tamper Guard—pause a moment and check whether you meant to do this.</string>
+
+    <string name="notification_listener_label">KouFocus Quiet Alerts</string>
+
+    <string name="tab_today">Today</string>
+    <string name="tab_shield">Shield</string>
+    <string name="tab_focus">Focus</string>
+    <string name="tab_insights">Insights</string>
+    <string name="tab_me">Me</string>
+
+    <string name="service_disconnected_banner">Protection paused: accessibility service needs re-enabling. Fix now</string>
+    <string name="honesty_notice">Honest note: KouFocus protection is strong for everyday friction, but no user-space app can defeat Safe Mode, ADB, factory reset, or aggressive OEM task killers.</string>
+
+    <string name="coach_missing_key">Add a key to enable the coach</string>
+    <string name="channel_monitor_name">KouFocus Protection Monitor</string>
+    <string name="channel_monitor_desc">Keeps focus timers, Commit locks, and To-Do reminders accurate in the background.</string>
+    <string name="channel_alerts_name">KouFocus Gentle Nudges</string>
+    <string name="channel_alerts_desc">To-Do scroll reminders, Daily Cap warnings, Break updates, and service health alerts.</string>
+    <string name="channel_class_name">Class Routine Reminders</string>
+    <string name="channel_class_desc">Gentle slide-down notifications before and when your scheduled Offline or Online classes start.</string>
+</resources>

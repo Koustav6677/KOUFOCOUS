@@ -1,0 +1,277 @@
+{
+  "version": 4,
+  "comment": "PART-ONLY DETECTION RULES. KouFocus locks ONLY the specific parts you enable (e.g. YouTube Shorts, Instagram Reels) and explicitly keeps Chats/DMs and normal videos open. Verify view IDs anytime with `adb shell uiautomator dump /sdcard/window_dump.xml` and edit inside Protection -> Feed Guard -> Advanced.",
+  "apps": [
+    {
+      "package": "com.instagram.android",
+      "display_name": "Instagram",
+      "surface": "Reels",
+      "chat_safe": [
+        { "type": "view_id", "value": "com.instagram.android:id/row_thread_composer_edittext" },
+        { "type": "view_id", "value": "com.instagram.android:id/message_list" },
+        { "type": "view_id", "value": "com.instagram.android:id/direct_inbox_null_state" },
+        { "type": "view_id", "value": "com.instagram.android:id/inbox_refreshable_thread_list_recyclerview" },
+        { "type": "view_id", "value": "com.instagram.android:id/thread_title" }
+      ],
+      "parts": [
+        {
+          "id": "Reels",
+          "label": "Reels",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "view_id", "value": "com.instagram.android:id/clips_viewer_view_pager" },
+            { "type": "view_id", "value": "com.instagram.android:id/clips_video_container" },
+            { "type": "view_id", "value": "com.instagram.android:id/clips_swipe_refresh_container" },
+            { "type": "view_id", "value": "com.instagram.android:id/clips_viewer_fragment" },
+            { "type": "view_id", "value": "com.instagram.android:id/clips_ufi_component" },
+            { "type": "view_id", "value": "com.instagram.android:id/clips_author_info_component" },
+            { "type": "view_id", "value": "com.instagram.android:id/clips_media_interactivity_container" },
+            { "type": "selected_tab_desc", "value": "Reels" },
+            { "type": "selected_tab_desc", "value": "Reels tab" },
+            { "type": "click_desc", "value": "Reels" },
+            { "type": "click_desc", "value": "Reels tab" },
+            { "type": "desc_contains", "value": "Reel by " },
+            { "type": "text_contains", "value": "Original audio" }
+          ]
+        },
+        {
+          "id": "Explore",
+          "label": "Explore",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "view_id", "value": "com.instagram.android:id/explore_grid_container" },
+            { "type": "selected_tab_desc", "value": "Search and explore" },
+            { "type": "selected_tab_desc", "value": "Explore" },
+            { "type": "click_desc", "value": "Search and explore" }
+          ]
+        },
+        {
+          "id": "Stories",
+          "label": "Stories",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "view_id", "value": "com.instagram.android:id/reel_viewer_root" },
+            { "type": "view_id", "value": "com.instagram.android:id/reel_viewer_container" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "com.google.android.youtube",
+      "display_name": "YouTube",
+      "surface": "Shorts",
+      "parts": [
+        {
+          "id": "Shorts",
+          "label": "Shorts",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_recycler" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_watch_fragment_root" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_player_page_container" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_watch_player" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_player_overlay_root" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_watch_root" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_dyn_remix" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_dyn_share" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_progress_bar" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/reel_vod_link" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/shorts_pivot_button" },
+            { "type": "view_id", "value": "com.google.android.youtube:id/shorts_player_view" },
+            { "type": "selected_tab_desc", "value": "Shorts" },
+            { "type": "click_desc", "value": "Shorts" },
+            { "type": "desc_contains", "value": "Remix this Short" },
+            { "type": "desc_contains", "value": "Use this sound" },
+            { "type": "desc_contains", "value": "Shorts player" }
+          ],
+          "fallback": {
+            "type": "fullscreen_vertical_pager",
+            "min_height_ratio": 0.72
+          }
+        },
+        {
+          "id": "Explore",
+          "label": "Explore",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Explore" },
+            { "type": "selected_tab_desc", "value": "Trending" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "com.facebook.katana",
+      "display_name": "Facebook",
+      "surface": "Reels",
+      "parts": [
+        {
+          "id": "Reels",
+          "label": "Reels",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "view_id", "value": "com.facebook.katana:id/reels_viewer_container" },
+            { "type": "view_id", "value": "com.facebook.katana:id/fb_shorts_viewer_pager" },
+            { "type": "selected_tab_desc", "value": "Reels" },
+            { "type": "click_desc", "value": "Reels" },
+            { "type": "text_contains", "value": "Reels and short videos" }
+          ]
+        },
+        {
+          "id": "Video",
+          "label": "Video",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Video" },
+            { "type": "selected_tab_desc", "value": "Watch" },
+            { "type": "click_desc", "value": "Video" }
+          ]
+        },
+        {
+          "id": "Marketplace",
+          "label": "Marketplace",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Marketplace" },
+            { "type": "click_desc", "value": "Marketplace" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "com.facebook.lite",
+      "display_name": "Facebook Lite",
+      "surface": "Reels",
+      "parts": [
+        {
+          "id": "Reels",
+          "label": "Reels",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Reels" },
+            { "type": "click_desc", "value": "Reels" },
+            { "type": "text_contains", "value": "Reels" }
+          ]
+        },
+        {
+          "id": "Video",
+          "label": "Video",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Video" },
+            { "type": "selected_tab_desc", "value": "Watch" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "com.snapchat.android",
+      "display_name": "Snapchat",
+      "surface": "Spotlight",
+      "chat_safe": [
+        { "type": "selected_tab_desc", "value": "Chat" },
+        { "type": "view_id", "value": "com.snapchat.android:id/chat_input_text_field" }
+      ],
+      "parts": [
+        {
+          "id": "Spotlight",
+          "label": "Spotlight",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Spotlight" },
+            { "type": "click_desc", "value": "Spotlight" }
+          ]
+        },
+        {
+          "id": "Discover",
+          "label": "Discover",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Stories" },
+            { "type": "selected_tab_desc", "value": "Discover" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "com.whatsapp",
+      "display_name": "WhatsApp",
+      "surface": "Channels",
+      "chat_safe": [
+        { "type": "view_id", "value": "com.whatsapp:id/entry" },
+        { "type": "selected_tab_desc", "value": "Chats" }
+      ],
+      "parts": [
+        {
+          "id": "Channels",
+          "label": "Channels",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "Updates" },
+            { "type": "click_desc", "value": "Updates" },
+            { "type": "text_contains", "value": "Find channels" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "com.zhiliaoapp.musically",
+      "display_name": "TikTok",
+      "surface": "For You",
+      "chat_safe": [
+        { "type": "selected_tab_desc", "value": "Inbox" }
+      ],
+      "parts": [
+        {
+          "id": "For You",
+          "label": "For You",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "view_id", "value": "com.zhiliaoapp.musically:id/viewpager" },
+            { "type": "selected_tab_desc", "value": "Home" },
+            { "type": "selected_tab_desc", "value": "For You" },
+            { "type": "text_contains", "value": "For You" }
+          ],
+          "fallback": {
+            "type": "fullscreen_vertical_pager",
+            "min_height_ratio": 0.70
+          }
+        },
+        {
+          "id": "Live",
+          "label": "Live",
+          "default_enabled": false,
+          "match_any": [
+            { "type": "selected_tab_desc", "value": "LIVE" },
+            { "type": "click_desc", "value": "LIVE" }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "com.ss.android.ugc.trill",
+      "display_name": "TikTok (Global)",
+      "surface": "For You",
+      "chat_safe": [
+        { "type": "selected_tab_desc", "value": "Inbox" }
+      ],
+      "parts": [
+        {
+          "id": "For You",
+          "label": "For You",
+          "default_enabled": true,
+          "match_any": [
+            { "type": "view_id", "value": "com.ss.android.ugc.trill:id/viewpager" },
+            { "type": "selected_tab_desc", "value": "Home" },
+            { "type": "selected_tab_desc", "value": "For You" },
+            { "type": "text_contains", "value": "For You" }
+          ],
+          "fallback": {
+            "type": "fullscreen_vertical_pager",
+            "min_height_ratio": 0.70
+          }
+        }
+      ]
+    }
+  ]
+}
