@@ -499,8 +499,8 @@ fun TodayScreen(
                         ReelLoanBar(
                             grantedSeconds = activeBreak.grantedSeconds,
                             usedSeconds = activeBreak.usedSeconds,
-                            isRunningOnFeed = state.liveLoanPill.isOnFeed ||
-                                state.settings.breakCountingMode == com.example.data.prefs.BreakCountingMode.WALL_CLOCK
+                            isRunningOnFeed = true,
+                            endAtMs = activeBreak.endAtMs
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -509,7 +509,7 @@ fun TodayScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Feed Guard paused · Reels & Shorts open until 0",
+                                text = "${state.creditsRemainingToday}/${state.maxDailyBreakCredits} credits left · Auto re-blocks at 0:00",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.muted
                             )

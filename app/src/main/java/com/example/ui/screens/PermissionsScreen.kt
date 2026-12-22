@@ -107,7 +107,7 @@ fun PermissionsScreen(
             required = true,
             granted = health.accessibilitySettingEnabled,
             purpose = "Detects Shorts, Reels, TikTok feeds, Clean Net URLs, and Tamper Guard locally on-device.",
-            oemHelp = "Android 13+ sideload tip: Open App Info → ⋮ (top right) → Allow restricted settings first, then return to Settings → Accessibility → Installed apps → Stillwater Feed Guard.",
+            oemHelp = "Android 13+ sideload tip: Open App Info → ⋮ (top right) → Allow restricted settings first, then return to Settings → Accessibility → Installed apps → KouFocus Feed Guard.",
             icon = Icons.Rounded.AccessibilityNew,
             onOpen = { checker.safeStart(checker.accessibilityIntent()) }
         ),
@@ -117,7 +117,7 @@ fun PermissionsScreen(
             required = true,
             granted = health.usageAccessGranted,
             purpose = "Reads local foreground app totals for Daily Caps, Today screen time, and Insights.",
-            oemHelp = "Go to Settings → Privacy or Special App Access → Usage access → Stillwater → Allow.",
+            oemHelp = "Go to Settings → Privacy or Special App Access → Usage access → KouFocus → Allow.",
             icon = Icons.Rounded.QueryStats,
             onOpen = { checker.safeStart(checker.usageAccessIntent()) }
         ),
@@ -126,8 +126,8 @@ fun PermissionsScreen(
             title = "Display over other apps",
             required = true,
             granted = health.overlayGranted,
-            purpose = "Shows the floating Reel Loan countdown pill and fast block screen (falls back to an Activity if off).",
-            oemHelp = "Samsung/Xiaomi: Settings → Apps → Special access → Appear on top / Display pop-up windows → Stillwater.",
+            purpose = "Shows the floating break countdown pill and fast block screen (falls back to an Activity if off).",
+            oemHelp = "Samsung/Xiaomi/Pixel: Settings → Apps → Special access → Appear on top / Display pop-up windows → KouFocus.",
             icon = Icons.Rounded.Layers,
             onOpen = { checker.safeStart(checker.overlayIntent()) }
         ),
@@ -136,8 +136,8 @@ fun PermissionsScreen(
             title = "Notification access",
             required = false,
             granted = health.notificationListenerGranted,
-            purpose = "Powers Quiet Alerts so chosen apps stay silent during Deep Sessions and Routines.",
-            oemHelp = "Settings → Notifications → Notification read, reply & control / Device & app notifications → Stillwater.",
+            purpose = "Powers Quiet Alerts so chosen apps stay silent during Study Mode and Koustav Strict Mode.",
+            oemHelp = "Settings → Notifications → Notification read, reply & control / Device & app notifications → KouFocus.",
             icon = Icons.Rounded.NotificationsOff,
             onOpen = { checker.safeStart(checker.notificationListenerIntent()) }
         ),
@@ -146,8 +146,8 @@ fun PermissionsScreen(
             title = "Device admin",
             required = false,
             granted = health.deviceAdminGranted,
-            purpose = "Adds a calm confirmation warning before Stillwater can be uninstalled during a Pledge or Lockdown.",
-            oemHelp = "Settings → Security → Device admin apps → Stillwater Tamper Guard → Activate.",
+            purpose = "Adds a calm confirmation warning before KouFocus can be uninstalled during a Commit or Lockdown.",
+            oemHelp = "Settings → Security → Device admin apps → KouFocus Tamper Guard → Activate.",
             icon = Icons.Rounded.AdminPanelSettings,
             onOpen = { checker.safeStart(checker.deviceAdminIntent()) }
         ),
@@ -156,8 +156,8 @@ fun PermissionsScreen(
             title = "Ignore battery optimisation",
             required = false,
             granted = health.batteryOptimizationIgnored,
-            purpose = "Prevents OEM battery savers from killing your focus timers or Feed Guard in the background.",
-            oemHelp = "Xiaomi/Oppo/Vivo/Huawei: Also enable Auto-start and lock Stillwater in the Recents switcher.",
+            purpose = "Prevents OEM battery savers from killing your exact break timers or Feed Guard in the background.",
+            oemHelp = "Pixel/Xiaomi/Oppo/Vivo: Set App battery usage to Unrestricted and enable Auto-start if available.",
             icon = Icons.Rounded.BatterySaver,
             onOpen = { checker.safeStart(checker.batteryOptimizationIntent()) }
         ),
@@ -205,6 +205,14 @@ fun PermissionsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f)
         ) {
+            if (!health.accessibilitySettingEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                item(key = "restricted_settings_guide") {
+                    RestrictedSettingsUnlockCard(
+                        onOpenAppInfo = { checker.safeStart(checker.appDetailsIntent()) },
+                        onOpenAccessibility = { checker.safeStart(checker.accessibilityIntent()) }
+                    )
+                }
+            }
             itemsIndexed(cards) { idx, item ->
                 StaggeredItem(index = idx) {
                     PermissionItemCard(item = item, onOpenAppInfo = { checker.safeStart(checker.appDetailsIntent()) })
@@ -229,6 +237,79 @@ fun PermissionsScreen(
             )
         }
     }
+    }
+}
+
+@Composable
+private fun RestrictedSettingsUnlockCard(
+    onOpenAppInfo: () -> Unit,
+    onOpenAccessibility: () -> Unit
+) {
+    val palette = StillwaterTokens.palette
+    StillwaterCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("restricted_settings_unlock_card"),
+        containerColor = palette.surfaceAlt,
+        borderColor = palette.warning.copy(alpha = 0.5f)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Text(
+                text = "Seeing \"Restricted setting\" in Accessibility?",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.warning
+            )
+            Text(
+                text = "Android 13–16 shows this once for every app installed outside Google Play. KouFocus is 100% local with backups & insecure HTTP disabled—it cannot bypass this OS check automatically.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.muted
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "1. Tap \"Open App Info\" below.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.onSurface
+                )
+                Text(
+                    text = "2. Tap ⋮ (top-right corner) → Allow restricted settings.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.onSurface
+                )
+                Text(
+                    text = "3. Return here, tap \"Open Accessibility\", and turn on KouFocus Feed Guard.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.onSurface
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Button(
+                    onClick = onOpenAppInfo,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("restricted_open_app_info_button")
+                ) {
+                    Text("Open App Info")
+                }
+                OutlinedButton(
+                    onClick = onOpenAccessibility,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("restricted_open_accessibility_button")
+                ) {
+                    Text("Open Accessibility")
+                }
+            }
+        }
     }
 }
 

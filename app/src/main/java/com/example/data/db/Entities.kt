@@ -119,7 +119,22 @@ data class ReelLoan(
     val active: Boolean = true,
     val endedAt: Long = 0L,
     val dateKey: String = ""
-)
+) {
+    /** Immutable wall-clock deadline so timers never drift during Doze or background throttling. */
+    val endAtMs: Long
+        get() = startAt + grantedSeconds * 1000L
+
+    fun elapsedSecondsAt(nowMs: Long = System.currentTimeMillis()): Int =
+        ((nowMs - startAt) / 1000L).toInt().coerceIn(0, grantedSeconds)
+
+    fun remainingSecondsAt(nowMs: Long = System.currentTimeMillis()): Int {
+        if (!active || nowMs >= endAtMs) return 0
+        return (((endAtMs - nowMs) + 999L) / 1000L).toInt().coerceIn(0, grantedSeconds)
+    }
+
+    fun isExpiredAt(nowMs: Long = System.currentTimeMillis()): Boolean =
+        !active || nowMs >= endAtMs
+}
 
 @Entity(tableName = "loan_debt")
 data class LoanDebt(
@@ -132,7 +147,8 @@ data class AllowanceDay(
     @PrimaryKey val date: String,
     val grantedSeconds: Int,
     val usedSeconds: Int = 0,
-    val debtSeconds: Int = 0
+    val debtSeconds: Int = 0,
+    val creditsUsed: Int = 0
 )
 
 @Entity(tableName = "pause_app_stats", primaryKeys = ["pkg", "date"])

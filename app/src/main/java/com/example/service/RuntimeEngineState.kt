@@ -13,6 +13,7 @@ data class LiveLoanPillState(
     val visible: Boolean = false,
     val grantedSeconds: Int = 0,
     val usedSeconds: Int = 0,
+    val endAtMs: Long = 0L,
     val isOnFeed: Boolean = false,
     val packageName: String = ""
 )
@@ -82,16 +83,7 @@ object RuntimeEngineState {
      */
     fun checkAndClearExpiredWallBreak(nowMs: Long = System.currentTimeMillis()): Boolean {
         val loan = cachedActiveBreak ?: return false
-        if (!loan.active) {
-            cachedActiveBreak = null
-            return true
-        }
-        val expired = if (cachedBreakCountingMode == BreakCountingMode.WALL_CLOCK) {
-            (nowMs - loan.startAt) >= loan.grantedSeconds * 1000L || loan.usedSeconds >= loan.grantedSeconds
-        } else {
-            loan.usedSeconds >= loan.grantedSeconds
-        }
-        if (expired) {
+        if (loan.isExpiredAt(nowMs)) {
             cachedActiveBreak = null
             return true
         }
@@ -100,16 +92,7 @@ object RuntimeEngineState {
 
     fun isBreakCurrentlyActive(nowMs: Long = System.currentTimeMillis()): ReelLoan? {
         val loan = cachedActiveBreak ?: return null
-        if (!loan.active) {
-            cachedActiveBreak = null
-            return null
-        }
-        val stillValid = if (cachedBreakCountingMode == BreakCountingMode.WALL_CLOCK) {
-            (nowMs - loan.startAt) < loan.grantedSeconds * 1000L && loan.usedSeconds < loan.grantedSeconds
-        } else {
-            loan.usedSeconds < loan.grantedSeconds
-        }
-        if (!stillValid) {
+        if (loan.isExpiredAt(nowMs)) {
             cachedActiveBreak = null
             return null
         }

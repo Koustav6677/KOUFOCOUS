@@ -492,22 +492,15 @@ fun SettingsScreen(state: StillwaterUiState, vm: StillwaterViewModel, onBack: ()
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(16.dp)) {
                             Text("Daily Break Allowance", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Today: ${state.remainingBreakMinutes} min left of ${s.dailyBreakAllowanceMinutes} min/day.",
+                                text = "Today: ${state.creditsRemainingToday}/${state.maxDailyBreakCredits} pause credits • ${state.remainingBreakMinutes} min left of ${s.dailyBreakAllowanceMinutes} min/day.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.muted
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = s.breakCountingMode == BreakCountingMode.WALL_CLOCK,
-                                    onClick = { vm.setBreakCountingMode(BreakCountingMode.WALL_CLOCK) },
-                                    label = { Text("Wall-clock") }
-                                )
-                                FilterChip(
-                                    selected = s.breakCountingMode == BreakCountingMode.ONLY_WATCHING,
-                                    onClick = { vm.setBreakCountingMode(BreakCountingMode.ONLY_WATCHING) },
-                                    label = { Text("Only while watching") }
-                                )
-                            }
+                            Text(
+                                text = "Breaks always run on an exact non-stop wall-clock timer and automatically re-block Reels & Shorts at 0:00.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.primary
+                            )
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Borrow from tomorrow", style = MaterialTheme.typography.bodyMedium)

@@ -90,11 +90,21 @@ class UsageMonitorService : Service() {
     }
 
     private suspend fun runMonitorLoop() {
+        // Dedicated fast break-timer loop so heavy UsageEvents queries NEVER stall the countdown
+        scope.launch {
+            while (isActive) {
+                try {
+                    handleBreakTick()
+                } catch (_: Throwable) {
+                }
+                delay(500L)
+            }
+        }
+
         var tickCounter = 0
         while (scope.isActive) {
             try {
                 tickCounter++
-                handleBreakTick()
                 handleDeepSessionTick()
 
                 if (tickCounter % 15 == 1) {
@@ -114,75 +124,75 @@ class UsageMonitorService : Service() {
         }
     }
 
+    private var lastScheduledAlarmLoanId: Long = 0L
+
     private suspend fun handleBreakTick() {
         val activeBreak = repository.db.reelLoanDao().getActiveLoanOnce()
-        val settings = repository.settings.getSnapshot()
         if (activeBreak == null) {
-            RuntimeEngineState.updateActiveBreak(null, settings.breakCountingMode)
+            if (lastScheduledAlarmLoanId != 0L) {
+                BreakExpiryScheduler.cancel(this)
+                lastScheduledAlarmLoanId = 0L
+            }
+            RuntimeEngineState.updateActiveBreak(null, BreakCountingMode.WALL_CLOCK)
             if (RuntimeEngineState.liveLoanPill.value.visible) {
                 overlayController.hideLoanPill()
             }
             return
         }
 
-        RuntimeEngineState.updateActiveBreak(activeBreak, settings.breakCountingMode)
-        val onFeed = RuntimeEngineState.isOnShortVideoFeed.value
-        val shouldTick = settings.breakCountingMode == BreakCountingMode.WALL_CLOCK || onFeed
+        if (lastScheduledAlarmLoanId != activeBreak.id) {
+            BreakExpiryScheduler.schedule(this, activeBreak.id, activeBreak.endAtMs, activeBreak.packageName)
+            lastScheduledAlarmLoanId = activeBreak.id
+        }
 
-        if (shouldTick) {
-            val updated = repository.tickActiveBreak(deltaSeconds = 1)
-            if (updated != null) {
-                if (!updated.active || updated.usedSeconds >= updated.grantedSeconds) {
-                    val wasOnFeed = RuntimeEngineState.isOnShortVideoFeed.value
-                    val targetPkg = updated.packageName.ifBlank {
-                        RuntimeEngineState.activeFeedPackage.value.ifBlank {
-                            RuntimeEngineState.currentForegroundPackage.value
-                        }
-                    }
-                    overlayController.hideLoanPill()
-                    RuntimeEngineState.updateOnShortVideoFeed(false)
-                    RuntimeEngineState.emitShieldToast("Feed Guard re-enabled")
-                    RuntimeEngineState.notifyBreakExpired(targetPkg)
+        val now = System.currentTimeMillis()
+        val updated = repository.syncActiveBreakFromClock(now) ?: return
 
-                    postGentleAlert(
-                        id = 2002,
-                        title = "Feed Guard re-enabled",
-                        body = "Your pause time ended. Shorts & Reels are blocked again."
-                    )
-
-                    repository.logBlockEvent(
-                        packageName = targetPkg,
-                        surface = "break_ended",
-                        ruleMatched = "break_timer_zero",
-                        actionTaken = "FEED_GUARD_RESUMED"
-                    )
-
-                    if (wasOnFeed && !RuntimeEngineState.isAccessibilityConnected.value) {
-                        overlayController.showBlockScreen(
-                            mode = BlockScreenMode.FEED_GUARD,
-                            packageName = targetPkg,
-                            surface = "break_ended",
-                            headline = "Time's up — Feed Guard is back ON.",
-                            subtitle = "Your pause ended. Back to what you meant to do.",
-                            canBorrowLoan = false,
-                            borrowDisabledReason = "Pause just ended"
-                        )
-                    }
-                } else {
-                    overlayController.showOrUpdateLoanPill(
-                        grantedSeconds = updated.grantedSeconds,
-                        usedSeconds = updated.usedSeconds,
-                        isOnFeed = onFeed || settings.breakCountingMode == BreakCountingMode.WALL_CLOCK,
-                        packageName = updated.packageName
-                    )
+        if (updated.isExpiredAt(now)) {
+            BreakExpiryScheduler.cancel(this)
+            lastScheduledAlarmLoanId = 0L
+            val wasOnFeed = RuntimeEngineState.isOnShortVideoFeed.value
+            val targetPkg = updated.packageName.ifBlank {
+                RuntimeEngineState.activeFeedPackage.value.ifBlank {
+                    RuntimeEngineState.currentForegroundPackage.value
                 }
+            }
+            overlayController.hideLoanPill()
+            RuntimeEngineState.updateOnShortVideoFeed(false)
+            RuntimeEngineState.emitShieldToast("Feed Guard re-enabled")
+            RuntimeEngineState.notifyBreakExpired(targetPkg)
+
+            postGentleAlert(
+                id = 2002,
+                title = "Feed Guard re-enabled",
+                body = "Your pause time ended exactly on schedule. Shorts & Reels are blocked again."
+            )
+
+            repository.logBlockEvent(
+                packageName = targetPkg,
+                surface = "break_ended",
+                ruleMatched = "break_wall_clock_zero",
+                actionTaken = "FEED_GUARD_RESUMED"
+            )
+
+            if (wasOnFeed && !RuntimeEngineState.isAccessibilityConnected.value) {
+                overlayController.showBlockScreen(
+                    mode = BlockScreenMode.FEED_GUARD,
+                    packageName = targetPkg,
+                    surface = "break_ended",
+                    headline = "Time's up — Feed Guard is back ON.",
+                    subtitle = "Your pause ended. Back to what you meant to do.",
+                    canBorrowLoan = false,
+                    borrowDisabledReason = "Pause just ended"
+                )
             }
         } else {
             overlayController.showOrUpdateLoanPill(
-                grantedSeconds = activeBreak.grantedSeconds,
-                usedSeconds = activeBreak.usedSeconds,
-                isOnFeed = false,
-                packageName = activeBreak.packageName
+                grantedSeconds = updated.grantedSeconds,
+                usedSeconds = updated.elapsedSecondsAt(now),
+                isOnFeed = true,
+                packageName = updated.packageName,
+                endAtMs = updated.endAtMs
             )
         }
     }

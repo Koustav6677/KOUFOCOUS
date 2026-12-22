@@ -148,15 +148,23 @@ class BlockOverlayController(
         grantedSeconds: Int,
         usedSeconds: Int,
         isOnFeed: Boolean,
-        packageName: String
+        packageName: String,
+        endAtMs: Long = 0L
     ) {
-        val remaining = (grantedSeconds - usedSeconds).coerceAtLeast(0)
+        val now = System.currentTimeMillis()
+        val remaining = if (endAtMs > 0L) {
+            (((endAtMs - now) + 999L) / 1000L).toInt().coerceIn(0, grantedSeconds)
+        } else {
+            (grantedSeconds - usedSeconds).coerceAtLeast(0)
+        }
+        val effectiveUsed = (grantedSeconds - remaining).coerceIn(0, grantedSeconds)
         RuntimeEngineState.updateLoanPill(
             LiveLoanPillState(
                 visible = remaining > 0,
                 grantedSeconds = grantedSeconds,
-                usedSeconds = usedSeconds,
-                isOnFeed = isOnFeed,
+                usedSeconds = effectiveUsed,
+                endAtMs = endAtMs,
+                isOnFeed = true,
                 packageName = packageName
             )
         )
@@ -174,8 +182,7 @@ class BlockOverlayController(
 
                 val mins = remaining / 60
                 val secs = remaining % 60
-                val statusDot = if (isOnFeed) "●" else "❚❚"
-                val label = "$statusDot Break ${String.format("%d:%02d", mins, secs)}"
+                val label = "● Break ${String.format("%d:%02d", mins, secs)}"
 
                 val fraction = if (grantedSeconds > 0) remaining.toFloat() / grantedSeconds.toFloat() else 0f
                 val bgColor = when {

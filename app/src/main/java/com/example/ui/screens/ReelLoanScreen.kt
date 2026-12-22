@@ -117,11 +117,7 @@ fun ReelLoanScreen(
                                 Text("Active Break", style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = if (s.breakCountingMode == BreakCountingMode.WALL_CLOCK) {
-                                        "Wall-clock countdown running. Feed Guard re-enables automatically at 0."
-                                    } else {
-                                        "Counts down only while Shorts/Reels/TikTok is on screen. Pauses when you leave."
-                                    },
+                                    text = "Non-stop exact countdown running. Reels & Shorts re-block automatically at 0:00.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.muted
                                 )
@@ -129,7 +125,8 @@ fun ReelLoanScreen(
                                 ReelLoanBar(
                                     grantedSeconds = active.grantedSeconds,
                                     usedSeconds = active.usedSeconds,
-                                    isRunningOnFeed = state.liveLoanPill.isOnFeed || s.breakCountingMode == BreakCountingMode.WALL_CLOCK
+                                    isRunningOnFeed = true,
+                                    endAtMs = active.endAtMs
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 OutlinedButton(
@@ -186,8 +183,12 @@ fun ReelLoanScreen(
                         }
                         StillwaterCard(modifier = Modifier.weight(1f)) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                                CountUpNumber(target = todayBreaks.size, color = palette.accent)
-                                Text("Breaks", style = MaterialTheme.typography.labelSmall, color = palette.muted)
+                                CountUpNumber(
+                                    target = state.creditsRemainingToday,
+                                    suffix = "/${state.maxDailyBreakCredits}",
+                                    color = if (state.hasBreakCreditsToday) palette.accent else palette.danger
+                                )
+                                Text("Credits left", style = MaterialTheme.typography.labelSmall, color = palette.muted)
                             }
                         }
                     }
@@ -195,7 +196,12 @@ fun ReelLoanScreen(
 
                 item {
                     CreamPrimaryButton(
-                        text = "Take a $requestedBreakMin min break",
+                        text = if (state.hasBreakCreditsToday) {
+                            "Take a $requestedBreakMin min break (${state.creditsRemainingToday}/${state.maxDailyBreakCredits} left)"
+                        } else {
+                            "0/${state.maxDailyBreakCredits} credits left · Resets at ${s.newDayHour}:00 AM"
+                        },
+                        enabled = state.hasBreakCreditsToday,
                         onClick = { showBreakDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -219,19 +225,12 @@ fun ReelLoanScreen(
                                 onValueChange = { dailyAllowance = it },
                                 testTagName = "loan_length_ruler"
                             )
-                            Text("Counting mode", style = MaterialTheme.typography.titleSmall, color = palette.onSurface)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
-                                    selected = countingMode == BreakCountingMode.WALL_CLOCK,
-                                    onClick = { countingMode = BreakCountingMode.WALL_CLOCK },
-                                    label = { Text("Wall-clock") }
-                                )
-                                FilterChip(
-                                    selected = countingMode == BreakCountingMode.ONLY_WATCHING,
-                                    onClick = { countingMode = BreakCountingMode.ONLY_WATCHING },
-                                    label = { Text("Only while watching") }
-                                )
-                            }
+                            Text("Countdown mode", style = MaterialTheme.typography.titleSmall, color = palette.onSurface)
+                            Text(
+                                text = "Always non-stop wall-clock (3 credits/day). Each break runs its exact duration and auto re-blocks Reels & Shorts at 0:00.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.muted
+                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()

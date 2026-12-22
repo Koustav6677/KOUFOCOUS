@@ -130,6 +130,7 @@ fun FeedGuardControlSheet(
         state.activeLockdown != null -> "Breaks disabled during Lockdown"
         state.activePhoneLock != null -> "Breaks disabled during Lock My Phone"
         state.settings.activeDeepSession?.isRunning == true -> "Breaks disabled during Study Mode"
+        !state.hasBreakCreditsToday -> "0/${state.maxDailyBreakCredits} pause credits left today · Resets at ${state.settings.newDayHour}:00 AM"
         state.settings.dailyBreakAllowanceMinutes <= 0 -> "Daily Feed Limit is 0 min/day"
         state.remainingBreakMinutes < chosenMinutes && !state.settings.borrowFromTomorrowEnabled ->
             "Only ${state.remainingBreakMinutes}m left in today's allowance"
@@ -327,8 +328,8 @@ fun FeedGuardControlSheet(
                                 ReelLoanBar(
                                     grantedSeconds = activeBreak.grantedSeconds,
                                     usedSeconds = activeBreak.usedSeconds,
-                                    isRunningOnFeed = state.liveLoanPill.isOnFeed ||
-                                        state.settings.breakCountingMode == com.example.data.prefs.BreakCountingMode.WALL_CLOCK
+                                    isRunningOnFeed = true,
+                                    endAtMs = activeBreak.endAtMs
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 OutlinedButton(
@@ -359,7 +360,31 @@ fun FeedGuardControlSheet(
                                 text = "${state.remainingBreakMinutes}m left today",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.primary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (state.hasBreakCreditsToday) {
+                                palette.accent.copy(alpha = 0.16f)
+                            } else {
+                                palette.danger.copy(alpha = 0.16f)
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (state.hasBreakCreditsToday) palette.accent.copy(alpha = 0.4f) else palette.danger.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier.testTag("sheet_break_credits_badge")
+                        ) {
+                            val pips = buildString {
+                                repeat(state.creditsRemainingToday) { append("● ") }
+                                repeat(state.maxDailyBreakCredits - state.creditsRemainingToday) { append("○ ") }
+                            }.trim()
+                            Text(
+                                text = "$pips  ${state.creditsRemainingToday}/${state.maxDailyBreakCredits} credits",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (state.hasBreakCreditsToday) palette.onSurface else palette.danger,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
                         if (state.totalDebtMinutes > 0) {

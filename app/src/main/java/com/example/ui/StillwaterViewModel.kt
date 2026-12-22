@@ -32,6 +32,7 @@ import com.example.domain.JeeSyllabusCorpus
 import com.example.domain.KeyholderCrypto
 import com.example.domain.SemanticMatchResult
 import com.example.service.BlockScreenMode
+import com.example.service.BreakExpiryScheduler
 import com.example.service.ClassReminderNotifier
 import com.example.service.InstalledAppInfo
 import com.example.service.LiveLoanPillState
@@ -150,6 +151,18 @@ data class StillwaterUiState(
             val debtSec = todayAllowance?.debtSeconds ?: 0
             return ((grantedSec - debtSec - usedSec).coerceAtLeast(0)) / 60
         }
+
+    val maxDailyBreakCredits: Int
+        get() = com.example.data.AllowanceSnapshot.MAX_DAILY_BREAK_CREDITS
+
+    val creditsUsedToday: Int
+        get() = (todayAllowance?.creditsUsed ?: 0).coerceIn(0, maxDailyBreakCredits)
+
+    val creditsRemainingToday: Int
+        get() = (maxDailyBreakCredits - creditsUsedToday).coerceAtLeast(0)
+
+    val hasBreakCreditsToday: Boolean
+        get() = creditsRemainingToday > 0
 
     val nextTurnOffWaitMinutes: Int
         get() {
@@ -357,23 +370,28 @@ class StillwaterViewModel(val container: AppContainer) : ViewModel() {
                 return@launch
             }
             val (loan, snap) = repo.startBreakSession(minutes, packageName, reason)
+            BreakExpiryScheduler.schedule(container.appContext, loan.id, loan.endAtMs, packageName)
             RuntimeEngineState.updateOnShortVideoFeed(false)
             UsageMonitorService.start(container.appContext)
             container.overlayController.showOrUpdateLoanPill(
                 grantedSeconds = loan.grantedSeconds,
                 usedSeconds = 0,
-                isOnFeed = false,
-                packageName = packageName
+                isOnFeed = true,
+                packageName = packageName,
+                endAtMs = loan.endAtMs
             )
-            showSnack("Feed Guard paused for $minutes min — Instagram Reels & Shorts open (${snap.remainingMinutes}m left today)")
+            showSnack(
+                "Pause started: $minutes min non-stop · ${snap.creditsRemaining}/${snap.maxDailyCredits} credits & ${snap.remainingMinutes}m left today"
+            )
         }
     }
 
     fun endActiveBreakEarly() {
         viewModelScope.launch {
+            BreakExpiryScheduler.cancel(container.appContext)
             repo.endActiveBreakEarly()
             container.overlayController.hideLoanPill()
-            showSnack("Feed Guard re-enabled")
+            showSnack("Feed Guard re-enabled (unused minutes refunded)")
         }
     }
 

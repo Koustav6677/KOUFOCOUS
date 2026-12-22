@@ -170,16 +170,23 @@ class BlockActivity : ComponentActivity() {
                                 return@launch
                             }
                             val (loan, snap) = container.repository.startBreakSession(minutes, pkg, reason)
+                            com.example.service.BreakExpiryScheduler.schedule(
+                                this@BlockActivity,
+                                loan.id,
+                                loan.endAtMs,
+                                pkg
+                            )
                             RuntimeEngineState.updateOnShortVideoFeed(true, pkg)
                             UsageMonitorService.start(this@BlockActivity)
                             container.overlayController.showOrUpdateLoanPill(
                                 grantedSeconds = loan.grantedSeconds,
                                 usedSeconds = 0,
                                 isOnFeed = true,
-                                packageName = pkg
+                                packageName = pkg,
+                                endAtMs = loan.endAtMs
                             )
                             RuntimeEngineState.emitShieldToast(
-                                "Feed Guard paused for $minutes min · ${snap.remainingMinutes} min left today"
+                                "Pause started: $minutes min non-stop · ${snap.creditsRemaining}/${snap.maxDailyCredits} credits left today"
                             )
                             finish()
                         }

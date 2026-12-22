@@ -31,7 +31,9 @@ data class AllowanceSnapshot(
     val dateKey: String,
     val grantedSeconds: Int,
     val usedSeconds: Int,
-    val debtSeconds: Int
+    val debtSeconds: Int,
+    val creditsUsed: Int = 0,
+    val maxDailyCredits: Int = MAX_DAILY_BREAK_CREDITS
 ) {
     val effectiveGrantedSeconds: Int
         get() = (grantedSeconds - debtSeconds).coerceAtLeast(0)
@@ -47,6 +49,16 @@ data class AllowanceSnapshot(
 
     val debtMinutes: Int
         get() = debtSeconds / 60
+
+    val creditsRemaining: Int
+        get() = (maxDailyCredits - creditsUsed).coerceAtLeast(0)
+
+    val hasCreditsRemaining: Boolean
+        get() = creditsRemaining > 0
+
+    companion object {
+        const val MAX_DAILY_BREAK_CREDITS = 3
+    }
 }
 
 class StillwaterRepository(
@@ -335,7 +347,7 @@ class StillwaterRepository(
         )
     }
 
-    // Daily Break Allowance + Take a Break
+    // Daily Break Allowance + 3 Daily Credits + Non-Stop Exact Wall-Clock Breaks
     suspend fun getTodayAllowanceSnapshot(): AllowanceSnapshot {
         val s = settings.getSnapshot()
         val today = currentDateKey(s.newDayHour)
@@ -343,13 +355,15 @@ class StillwaterRepository(
         val grantedSec = s.dailyBreakAllowanceMinutes * 60
         val debtSec = db.reelLoanDao().getDebtForDate(today)?.seconds ?: (existing?.debtSeconds ?: 0)
         val usedSec = existing?.usedSeconds ?: 0
+        val creditsUsed = (existing?.creditsUsed ?: 0).coerceAtLeast(0)
         if (existing == null || existing.grantedSeconds != grantedSec || existing.debtSeconds != debtSec) {
             db.allowanceDayDao().upsert(
                 AllowanceDay(
                     date = today,
                     grantedSeconds = grantedSec,
                     usedSeconds = usedSec,
-                    debtSeconds = debtSec
+                    debtSeconds = debtSec,
+                    creditsUsed = creditsUsed
                 )
             )
         }
@@ -357,7 +371,8 @@ class StillwaterRepository(
             dateKey = today,
             grantedSeconds = grantedSec,
             usedSeconds = usedSec,
-            debtSeconds = debtSec
+            debtSeconds = debtSec,
+            creditsUsed = creditsUsed
         )
     }
 
@@ -375,28 +390,27 @@ class StillwaterRepository(
         }
 
         val snap = getTodayAllowanceSnapshot()
+        if (!snap.hasCreditsRemaining) {
+            return false to "0/${snap.maxDailyCredits} pause credits left today · Resets at ${s.newDayHour}:00 AM"
+        }
         val reqSec = requestedMinutes.coerceAtLeast(1) * 60
         if (s.dailyBreakAllowanceMinutes <= 0) {
             return false to "Daily Feed Limit is 0 min/day"
         }
         if (snap.remainingSeconds >= reqSec) {
-            return true to "${snap.remainingMinutes} min left today"
+            return true to "${snap.creditsRemaining}/${snap.maxDailyCredits} credits • ${snap.remainingMinutes}m left today"
         }
         if (s.borrowFromTomorrowEnabled && snap.remainingSeconds + (s.dailyBreakAllowanceMinutes * 60) >= reqSec) {
             val oweMin = ((reqSec - snap.remainingSeconds) + 59) / 60
-            return true to "Will borrow ${oweMin}m from tomorrow"
+            return true to "${snap.creditsRemaining}/${snap.maxDailyCredits} credits • Borrows ${oweMin}m from tomorrow"
         }
         return false to "Daily break allowance used up (${snap.remainingMinutes}m left)"
     }
 
     suspend fun getValidActiveBreakOnce(): ReelLoan? {
         val active = db.reelLoanDao().getActiveLoanOnce() ?: return null
-        val s = settings.getSnapshot()
         val now = System.currentTimeMillis()
-        val expiredWall = s.breakCountingMode == BreakCountingMode.WALL_CLOCK &&
-            (now - active.startAt) >= active.grantedSeconds * 1000L
-        val expiredUsed = active.usedSeconds >= active.grantedSeconds
-        if (!active.active || expiredWall || expiredUsed) {
+        if (active.isExpiredAt(now)) {
             val closed = active.copy(
                 usedSeconds = active.grantedSeconds,
                 active = false,
@@ -406,8 +420,9 @@ class StillwaterRepository(
             RuntimeEngineState.notifyBreakExpired(active.packageName)
             return null
         }
-        RuntimeEngineState.updateActiveBreak(active, s.breakCountingMode)
-        return active
+        val synced = active.copy(usedSeconds = active.elapsedSecondsAt(now))
+        RuntimeEngineState.updateActiveBreak(synced, BreakCountingMode.WALL_CLOCK)
+        return synced
     }
 
     suspend fun startBreakSession(
@@ -419,14 +434,15 @@ class StillwaterRepository(
         val today = currentDateKey(s.newDayHour)
         val grantedSec = requestedMinutes.coerceIn(1, 180) * 60
         val snap = getTodayAllowanceSnapshot()
+        val now = System.currentTimeMillis()
 
-        // Close any stale active break
+        // Close any stale active break cleanly
         db.reelLoanDao().getActiveLoanOnce()?.let { stale ->
-            db.reelLoanDao().update(stale.copy(active = false, endedAt = System.currentTimeMillis()))
+            db.reelLoanDao().update(stale.copy(active = false, endedAt = now))
         }
 
         val loan = ReelLoan(
-            startAt = System.currentTimeMillis(),
+            startAt = now,
             grantedSeconds = grantedSec,
             usedSeconds = 0,
             reason = reason,
@@ -438,18 +454,20 @@ class StillwaterRepository(
         val id = db.reelLoanDao().insert(loan)
         val createdLoan = loan.copy(id = id)
 
-        // Immediately sync in-memory break state so FeedGuardAccessibilityService pauses with 0ms delay
-        RuntimeEngineState.updateActiveBreak(createdLoan, s.breakCountingMode)
+        // Immediately sync in-memory non-stop wall-clock break state (0ms delay for AccessibilityService)
+        RuntimeEngineState.updateActiveBreak(createdLoan, BreakCountingMode.WALL_CLOCK)
 
-        // Deduct from today's allowance immediately (so remaining reflects granted break right away)
+        // Consume 1 daily credit immediately (never refunded on early end) + deduct granted minutes
         val deficit = (grantedSec - snap.remainingSeconds).coerceAtLeast(0)
         val newUsed = (snap.usedSeconds + grantedSec - deficit).coerceAtMost(snap.effectiveGrantedSeconds)
+        val nextCreditsUsed = (snap.creditsUsed + 1).coerceAtMost(snap.maxDailyCredits)
         db.allowanceDayDao().upsert(
             AllowanceDay(
                 date = today,
                 grantedSeconds = snap.grantedSeconds,
                 usedSeconds = newUsed,
-                debtSeconds = snap.debtSeconds
+                debtSeconds = snap.debtSeconds,
+                creditsUsed = nextCreditsUsed
             )
         )
 
@@ -463,44 +481,43 @@ class StillwaterRepository(
         return createdLoan to updatedSnap
     }
 
-    suspend fun tickActiveBreak(deltaSeconds: Int = 1): ReelLoan? {
+    /**
+     * Advances active break strictly using real elapsed wall-clock time (now - startAt),
+     * never tick counting, so a 10-minute pause ALWAYS ends at exactly 10m00s.
+     */
+    suspend fun syncActiveBreakFromClock(nowMs: Long = System.currentTimeMillis()): ReelLoan? {
         val active = db.reelLoanDao().getActiveLoanOnce() ?: return null
-        val s = settings.getSnapshot()
-        val now = System.currentTimeMillis()
-        val nextUsed = if (s.breakCountingMode == BreakCountingMode.WALL_CLOCK) {
-            val wallElapsed = ((now - active.startAt) / 1000L).toInt().coerceAtLeast(0)
-            maxOf(active.usedSeconds + deltaSeconds, wallElapsed).coerceAtMost(active.grantedSeconds)
-        } else {
-            (active.usedSeconds + deltaSeconds).coerceAtMost(active.grantedSeconds)
-        }
-        val expired = nextUsed >= active.grantedSeconds
+        val wallElapsed = active.elapsedSecondsAt(nowMs)
+        val expired = active.isExpiredAt(nowMs)
         val updated = active.copy(
-            usedSeconds = nextUsed,
+            usedSeconds = if (expired) active.grantedSeconds else wallElapsed,
             active = !expired,
-            endedAt = if (expired) now else 0L
+            endedAt = if (expired) nowMs else 0L
         )
-        db.reelLoanDao().update(updated)
+        // Persist DB updates on expiry or every 5 seconds to avoid excess flash writes while keeping exact memory state
+        if (expired || wallElapsed - active.usedSeconds >= 5 || wallElapsed == 0) {
+            db.reelLoanDao().update(updated)
+        }
         if (expired) {
             RuntimeEngineState.notifyBreakExpired(updated.packageName)
         } else {
-            RuntimeEngineState.updateActiveBreak(updated, s.breakCountingMode)
+            RuntimeEngineState.updateActiveBreak(updated, BreakCountingMode.WALL_CLOCK)
         }
         return updated
     }
+
+    suspend fun tickActiveBreak(@Suppress("UNUSED_PARAMETER") deltaSeconds: Int = 1): ReelLoan? =
+        syncActiveBreakFromClock(System.currentTimeMillis())
 
     suspend fun endActiveBreakEarly() {
         val active = db.reelLoanDao().getActiveLoanOnce() ?: return
         val s = settings.getSnapshot()
         val now = System.currentTimeMillis()
-        val actualUsed = if (s.breakCountingMode == BreakCountingMode.WALL_CLOCK) {
-            ((now - active.startAt) / 1000L).toInt().coerceIn(active.usedSeconds, active.grantedSeconds)
-        } else {
-            active.usedSeconds.coerceIn(0, active.grantedSeconds)
-        }
+        val actualUsed = active.elapsedSecondsAt(now)
         val unused = (active.grantedSeconds - actualUsed).coerceAtLeast(0)
         db.reelLoanDao().update(active.copy(usedSeconds = actualUsed, active = false, endedAt = now))
-        RuntimeEngineState.updateActiveBreak(null, s.breakCountingMode)
-        // Refund unused minutes back to today's allowance
+        RuntimeEngineState.updateActiveBreak(null, BreakCountingMode.WALL_CLOCK)
+        // Refund unused minutes back to today's allowance, while keeping the spent credit consumed
         if (unused > 0) {
             val today = currentDateKey(s.newDayHour)
             val existing = db.allowanceDayDao().getForDateOnce(today)

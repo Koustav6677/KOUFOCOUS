@@ -179,8 +179,8 @@ fun FeedGuardScreen(
                                 ReelLoanBar(
                                     grantedSeconds = activeBreak.grantedSeconds,
                                     usedSeconds = activeBreak.usedSeconds,
-                                    isRunningOnFeed = state.liveLoanPill.isOnFeed ||
-                                        state.settings.breakCountingMode == BreakCountingMode.WALL_CLOCK
+                                    isRunningOnFeed = true,
+                                    endAtMs = activeBreak.endAtMs
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 OutlinedButton(
@@ -688,9 +688,9 @@ fun FeedGuardScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "${state.remainingBreakMinutes} of ${state.settings.dailyBreakAllowanceMinutes}m left today",
+                        text = "${state.creditsRemainingToday}/${state.maxDailyBreakCredits} pause credits • ${state.remainingBreakMinutes} of ${state.settings.dailyBreakAllowanceMinutes}m left today",
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.primary
+                        color = if (state.hasBreakCreditsToday) palette.primary else palette.danger
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0, 5, 10, 15, 30).forEach { m ->
@@ -721,15 +721,11 @@ fun FeedGuardScreen(
                     }
 
                     Text("Break countdown mode", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BreakCountingMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = state.settings.breakCountingMode == mode,
-                                onClick = { vm.setBreakCountingMode(mode) },
-                                label = { Text(mode.label) }
-                            )
-                        }
-                    }
+                    Text(
+                        text = "Non-stop exact timer (always runs continuously to 0:00 and auto re-blocks Reels & Shorts).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.muted
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

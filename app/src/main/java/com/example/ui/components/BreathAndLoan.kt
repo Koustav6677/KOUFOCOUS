@@ -153,16 +153,21 @@ fun ReelLoanBar(
     grantedSeconds: Int,
     usedSeconds: Int,
     isRunningOnFeed: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    endAtMs: Long = 0L
 ) {
     val palette = StillwaterTokens.palette
     val reduceMotion = StillwaterTokens.reduceMotion
-    val remaining = (grantedSeconds - usedSeconds).coerceAtLeast(0)
+    val remaining = if (endAtMs > 0L) {
+        (((endAtMs - System.currentTimeMillis()) + 999L) / 1000L).toInt().coerceIn(0, grantedSeconds)
+    } else {
+        (grantedSeconds - usedSeconds).coerceAtLeast(0)
+    }
     val fraction = if (grantedSeconds > 0) remaining.toFloat() / grantedSeconds.toFloat() else 0f
 
     val targetColor = when {
         remaining <= 0 -> palette.danger
-        remaining <= 30 || fraction <= 0.25f -> palette.danger
+        remaining <= 60 || fraction <= 0.25f -> palette.danger
         fraction <= 0.55f -> palette.warning
         else -> palette.success
     }
@@ -177,7 +182,7 @@ fun ReelLoanBar(
         label = "loan_fraction"
     )
 
-    val isFinal30 = remaining in 1..30 && isRunningOnFeed
+    val isFinal30 = remaining in 1..30
     val infinite = rememberInfiniteTransition(label = "loan_pulse")
     val pulseScale by infinite.animateFloat(
         initialValue = 1f,
@@ -201,9 +206,8 @@ fun ReelLoanBar(
         ) {
             Text(
                 text = when {
-                    remaining <= 0 -> "Shutter closed"
-                    isRunningOnFeed -> "Draining while on feed"
-                    else -> "Paused (off feed)"
+                    remaining <= 0 -> "Time's up · Reels blocked"
+                    else -> "Non-stop countdown · Auto re-blocks at 0:00"
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = barColor

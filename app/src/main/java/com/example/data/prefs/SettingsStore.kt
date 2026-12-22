@@ -213,8 +213,8 @@ class SettingsStore(private val context: Context) {
     val settingsFlow: Flow<UserSettings> = context.stillwaterDataStore.data.map { prefs ->
         val themeName = prefs[Keys.THEME_ID] ?: StillwaterThemeId.SENTINEL.name
         val theme = runCatching { StillwaterThemeId.valueOf(themeName) }.getOrDefault(StillwaterThemeId.SENTINEL)
-        val countingName = prefs[Keys.BREAK_COUNTING_MODE] ?: BreakCountingMode.WALL_CLOCK.name
-        val countingMode = runCatching { BreakCountingMode.valueOf(countingName) }.getOrDefault(BreakCountingMode.WALL_CLOCK)
+        // Always non-stop wall-clock countdown so a 10m break never stretches past 10m00s
+        val countingMode = BreakCountingMode.WALL_CLOCK
         val deepSessionRaw = prefs[Keys.ACTIVE_DEEP_SESSION]
         val deepSession = if (!deepSessionRaw.isNullOrBlank()) {
             runCatching { json.decodeFromString<ActiveDeepSessionState>(deepSessionRaw) }.getOrNull()
@@ -326,7 +326,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.DAILY_BREAK_ALLOWANCE_MIN] = minutes.coerceIn(0, 180)
     }
     suspend fun setBreakCountingMode(mode: BreakCountingMode) = edit {
-        it[Keys.BREAK_COUNTING_MODE] = mode.name
+        it[Keys.BREAK_COUNTING_MODE] = BreakCountingMode.WALL_CLOCK.name
     }
     suspend fun setBorrowFromTomorrow(enabled: Boolean) = edit {
         it[Keys.BORROW_FROM_TOMORROW] = enabled
